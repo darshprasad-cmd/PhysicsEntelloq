@@ -20,3 +20,4 @@ test('Catalog IDs and direct links are unique, native and reference actual resou
 });
 require('../tests/entelloq-science.test.cjs');
 require('../tests/entelloq-classroom.test.cjs');
+require('./test-platform-health.js');

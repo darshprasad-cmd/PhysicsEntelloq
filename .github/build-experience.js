@@ -66,6 +66,11 @@ const guideStart='<!-- FEATURE-GUIDE:START -->',guideEnd='<!-- FEATURE-GUIDE:END
 const guide=guideStart+'\n<style>'+fs.readFileSync(path.join(root,'assets/feature-tutorials.css'),'utf8')+'</style>\n<script data-app="physics">'+fs.readFileSync(path.join(root,'assets/feature-tutorials.js'),'utf8')+'</script>\n'+guideEnd;
 if(html.includes(guideStart)){const a=html.indexOf(guideStart),b=html.indexOf(guideEnd,a);html=html.slice(0,a)+guide+html.slice(b+guideEnd.length);}
 else html=html.replace('</body>',guide+'\n</body>');
+const ecosystemStart='<!-- ENTELLOQ-ECOSYSTEM-SWITCHER:START -->',ecosystemEnd='<!-- ENTELLOQ-ECOSYSTEM-SWITCHER:END -->';
+const ecosystem=fs.readFileSync(path.join(root,'experience/ecosystem.html'),'utf8').replace(/\r\n/g,'\n');
+const ecosystemAt=html.indexOf(ecosystemStart),ecosystemLast=html.indexOf(ecosystemEnd,ecosystemAt);
+if(ecosystemAt<0||ecosystemLast<0)throw Error('Missing ecosystem source slot');
+html=html.slice(0,ecosystemAt)+ecosystem+html.slice(ecosystemLast+ecosystemEnd.length);
 if(process.argv.includes('--check')){
   if(fs.readFileSync(target,'utf8').replace(/\r\n/g,'\n')!==html.replace(/\r\n/g,'\n'))throw Error('Experience sources and index.html differ. Run node .github/build-experience.js');
   console.log('Experience artifact matches its sources');

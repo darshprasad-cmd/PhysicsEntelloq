@@ -6,6 +6,9 @@ const hashes={SEARCH:'4eab2d7a06d86d921617bcf3228411450fe052cd1ca003a19d4c8bea8e
 function fixture(name){const s=read('.github/fixtures/product-baseline-63a86b4/'+name+'.txt');assert.equal(createHash('sha256').update(s).digest('hex'),hashes[name],'Immutable product baseline '+name);return s;}
 function once(text,from,to,name){assert.equal(text.split(from).length,2,'One exact product slot '+name);return text.replace(from,function(){return to;});}
 module.exports=function(text){
+  const ecosystemBaseline=read('.github/fixtures/platform-baseline-9a84ca3/ECOSYSTEM.txt');
+  assert.equal(createHash('sha256').update(ecosystemBaseline).digest('hex'),'63716409753c5e3dc35ebe8bfee54b65ce103d893fab28396e04e94694b2263a','Immutable ecosystem baseline');
+  text=once(text,read('experience/ecosystem.html'),ecosystemBaseline,'ECOSYSTEM');
   for(const [name,file] of [['SCIENCE-CORE','assets/entelloq-science.js'],['SCIENCE-CLASSROOM','assets/entelloq-classroom.js'],['PRODUCT-EXCELLENCE','experience/product-excellence.js']])text=once(text,'/* EXPERIENCE:'+name+':START */\n'+read(file)+'\n/* EXPERIENCE:'+name+':END */\n','',name);
   for(const file of ['assets/entelloq-science.css','experience/product-excellence.css'])text=once(text,'\n'+read(file),'',file);
   for(const [name,file] of [['SEARCH','experience/search.js'],['LAUNCH','experience/launch.js']]){var source=read(file);if(name==='LAUNCH')source=source.replace('__FOUNDER_PORTRAIT__','data:image/jpeg;base64,'+fs.readFileSync(path.join(root,'assets/darsh-prasad.jpg')).toString('base64'));text=once(text,'/* EXPERIENCE:'+name+':START */\n'+source+'\n/* EXPERIENCE:'+name+':END */',fixture(name),name);}

@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   validate:
@@ -31,6 +35,8 @@ jobs:
           npm test --prefix visualization-source
           node visualization-source/build.mjs --check
           node --test .github/test-cbse-preservation.js
+      - name: Check product search, persistence, classroom and privacy contracts
+        run: node --test .github/test-product-excellence.js
       - name: Verify generated experience is current
         run: node .github/build-experience.js --check
       - name: Verify scientific module sources and published assets
@@ -84,3 +90,69 @@ jobs:
           node qa/learning-host-quality.cjs
           node qa/physics-visualization.cjs
           node qa/interface-quality.cjs
+          node qa/product-excellence.cjs
+          node qa/product-tutor-accessibility.cjs
+          node qa/camera-lifecycle.cjs
+          node qa/platform-health.cjs
+      - name: Package the validated revision
+        shell: bash
+        run: |
+          # Archive tracked files only: keep existing guide/source URLs without
+          # publishing test-generated evidence, dependencies or untracked files.
+          git diff --exit-code -- index.html assets experience scientific-labs learning-tools-source visualization-source
+          mkdir -p "$RUNNER_TEMP/pages"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/pages"
+          test -s "$RUNNER_TEMP/pages/index.html"
+          grep -qx 'physics.entelloq.com' "$RUNNER_TEMP/pages/CNAME"
+      - name: Upload the validated Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/pages
+
+  # The artifact is uploaded by the successful validation job above. This job
+  # never checks out or rebuilds another revision.
+  deploy:
+    name: Deploy validated GitHub Pages artifact
+    needs: validate
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Verify publishing source and current commit
+        id: release
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import json, os, urllib.request
+
+          def github(path):
+              request = urllib.request.Request(
+                  os.environ['GITHUB_API_URL'] + '/repos/' + os.environ['GITHUB_REPOSITORY'] + path,
+                  headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                           'Accept': 'application/vnd.github+json',
+                           'X-GitHub-Api-Version': '2022-11-28'})
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  return json.load(response)
+
+          if github('/pages').get('build_type') != 'workflow':
+              raise SystemExit('Set Settings > Pages > Source to GitHub Actions before releasing. Branch publishing bypasses this validation gate.')
+          current = github('/commits/main')['sha'] == os.environ['GITHUB_SHA']
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('current=' + str(current).lower() + '\n')
+          if not current:
+              print('::notice::A newer main commit exists; this validated artifact will not replace it.')
+      - name: Deploy the validated artifact
+        if: steps.release.outputs.current == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v4

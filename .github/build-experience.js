@@ -28,6 +28,7 @@ embed('WELCOME','welcome-tour.js','/* ===== SANDBOX WORKSPACE UX');
 embed('ATLAS','atlas.js','function viewUniverse(){','/* ===== Pass 87');
 embed('LIBRARY','library-entry.js','function viewLearn(){','var domFilter=');
 embed('SEARCH','search.js','var Cmdk=(function(){','/* ===== SOLVE — type any problem');
+embed('PRIVACY-ANALYTICS','privacy-analytics.js','var Track=(function(){','Track.load();');
 embed('KATEX','vendor/katex.min.js','var Tutor=(function(){');
 embed('ANSWER-FORMAT','answer-format.js','var Tutor=(function(){');
 embed('PRACTICE-ANSWERS','practice-answers.js','var Practice=(function(){');
@@ -48,10 +49,13 @@ embed('PULSE-MODEL','pulse-model.js','/* ===== INIT ===== */');
 embed('PULSE-LAB','pulse-lab.js','/* ===== INIT ===== */');
 embed('LEVER-MODEL','lever-model.js','/* ===== INIT ===== */');
 embed('LEVER-LAB','lever-lab.js','/* ===== INIT ===== */');
+embed('SCIENCE-CORE','../assets/entelloq-science.js','/* ===== INIT ===== */');
+embed('SCIENCE-CLASSROOM','../assets/entelloq-classroom.js','/* ===== INIT ===== */');
+embed('PRODUCT-EXCELLENCE','product-excellence.js','/* ===== INIT ===== */');
 html=require('./visualization-hooks.cjs').apply(html.replace(/\r\n/g,'\n'));
 html=require('./precision-hooks.cjs').apply(html);
 const cssStart='<!-- EXPERIENCE:CSS:START -->',cssEnd='<!-- EXPERIENCE:CSS:END -->';
-const css=cssStart+'\n<style id="experience-css">\n'+['experience.css','app-design.css','welcome.css','advanced-studio.css','observatory.css','observatory-theme.css','light-mode.css','sandbox-studio.css','answer-format.css','observatory-realism.css','reality-workspace.css','cbse-study.css','measurement-lab.css','practical-library.css','scientific-labs.css','learning-tools.css','spherometer-lab.css','lamina-lab.css','visualization-labs.css','pulse-lab.css','precision-ui.css','lever-lab.css'].map(file=>fs.readFileSync(path.join(root,'experience',file),'utf8')).join('\n').replace('__OBSERVATORY_REFERENCE__','data:image/webp;base64,'+fs.readFileSync(path.join(root,'assets','observatory-reference.webp')).toString('base64'))+'\n</style>\n'+cssEnd;
+const css=cssStart+'\n<style id="experience-css">\n'+['experience.css','app-design.css','welcome.css','advanced-studio.css','observatory.css','observatory-theme.css','light-mode.css','sandbox-studio.css','answer-format.css','observatory-realism.css','reality-workspace.css','cbse-study.css','measurement-lab.css','practical-library.css','scientific-labs.css','learning-tools.css','spherometer-lab.css','lamina-lab.css','visualization-labs.css','pulse-lab.css','precision-ui.css','lever-lab.css','../assets/entelloq-science.css','product-excellence.css'].map(file=>fs.readFileSync(path.join(root,'experience',file),'utf8')).join('\n').replace('__OBSERVATORY_REFERENCE__','data:image/webp;base64,'+fs.readFileSync(path.join(root,'assets','observatory-reference.webp')).toString('base64'))+'\n</style>\n'+cssEnd;
 if(html.includes(cssStart)){const a=html.indexOf(cssStart),b=html.indexOf(cssEnd,a);html=html.slice(0,a)+css+html.slice(b+cssEnd.length);}
 else html=html.replace('</head>',css+'\n</head>');
 const entryStart='<!-- CBSE-ENTRY:START -->',entryEnd='<!-- CBSE-ENTRY:END -->';
@@ -62,6 +66,11 @@ const guideStart='<!-- FEATURE-GUIDE:START -->',guideEnd='<!-- FEATURE-GUIDE:END
 const guide=guideStart+'\n<style>'+fs.readFileSync(path.join(root,'assets/feature-tutorials.css'),'utf8')+'</style>\n<script data-app="physics">'+fs.readFileSync(path.join(root,'assets/feature-tutorials.js'),'utf8')+'</script>\n'+guideEnd;
 if(html.includes(guideStart)){const a=html.indexOf(guideStart),b=html.indexOf(guideEnd,a);html=html.slice(0,a)+guide+html.slice(b+guideEnd.length);}
 else html=html.replace('</body>',guide+'\n</body>');
+const ecosystemStart='<!-- ENTELLOQ-ECOSYSTEM-SWITCHER:START -->',ecosystemEnd='<!-- ENTELLOQ-ECOSYSTEM-SWITCHER:END -->';
+const ecosystem=fs.readFileSync(path.join(root,'experience/ecosystem.html'),'utf8').replace(/\r\n/g,'\n');
+const ecosystemAt=html.indexOf(ecosystemStart),ecosystemLast=html.indexOf(ecosystemEnd,ecosystemAt);
+if(ecosystemAt<0||ecosystemLast<0)throw Error('Missing ecosystem source slot');
+html=html.slice(0,ecosystemAt)+ecosystem+html.slice(ecosystemLast+ecosystemEnd.length);
 if(process.argv.includes('--check')){
   if(fs.readFileSync(target,'utf8').replace(/\r\n/g,'\n')!==html.replace(/\r\n/g,'\n'))throw Error('Experience sources and index.html differ. Run node .github/build-experience.js');
   console.log('Experience artifact matches its sources');

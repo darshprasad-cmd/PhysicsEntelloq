@@ -14,7 +14,10 @@ var PhysicsExcellence=(function(){
   function modelFor(id){
     var models={
       projectile:{classification:'illustrative',assumptions:['Screen-scaled point projectile with constant downward acceleration; drag and wind omitted.'],limitations:['The speed slider and elapsed frames are not SI measurements. Saved controls do not save elapsed time or trajectories.']},
-      refraction:{classification:'analytical',assumptions:['Snell’s law at a planar boundary from an adjustable refractive index into air (n = 1).','Homogeneous, isotropic media; ray-optics approximation.'],limitations:['Ray lengths are illustrative. Diffraction, wavelength dispersion and Fresnel reflection intensity are omitted.']},
+      refraction:{classification:'analytical',
+        assumptions:['Angles are in degrees from the dashed normal. The index n is dimensionless. Air is approximated as n₂ = 1.',
+          'At this flat boundary, Snell’s law gives sin θ₂ = n sin θ₁. The critical angle θc = arcsin(1/n). At θc the refracted ray runs along the surface. At 0° it continues straight.'],
+        limitations:['The canvas rounds angles to whole degrees. The readout distinguishes near-grazing rays. The diagram shows directions only. It omits partial reflections, absorption, dispersion and wave effects.']},
       spring:{classification:'analytical',assumptions:['Linear spring, ideal mass, harmonic motion.'],limitations:['No physical apparatus measurement; displayed motion is a model.']},
       pendulum:{classification:'numerical',assumptions:['Coupled planar double pendulum with stated idealized parameters.'],limitations:['Chaotic trajectories are sensitive to initial conditions and numerical error.']},
       lever:{classification:'analytical',assumptions:['Held-horizontal, weightless first-class lever with a frictionless fulcrum and perpendicular downward forces.','Balance follows effort × effort arm = load × load arm; moment calculations use metres and newtons.'],limitations:['Ideal apparatus rehearsal, not a calibrated instrument or a dynamics simulation.','Effort is rounded to 0.01 N; the residual moment is disclosed. Simulated observations do not replace supervised school measurements.']},
@@ -84,11 +87,59 @@ var PhysicsExcellence=(function(){
     input.addEventListener('input',results);kind.addEventListener('change',results);results();host.appendChild(section);return section;
   }
   function renderExplore(){main.innerHTML='';var wrap=node('div','wrap science-explore');discovery(wrap,true);var footer=node('div','science-explore-links');[['universe','Concept universe'],['cbse','Your CBSE path'],['progress','Your Physics Map']].forEach(function(v){var b=node('button','',v[1]);b.type='button';b.onclick=function(){go(v[0]);};footer.appendChild(b);});wrap.appendChild(footer);main.appendChild(wrap);setCrumb([{t:'Explore'}]);}
-  function enhanceLab(){if(curView!=='lab'||labMode!=='labs'||main.querySelector('.science-lab-entry'))return;var lead=node('div','science-lab-entry');discovery(lead,false);main.prepend(lead);var extras=node('details','science-original-library');extras.appendChild(node('summary','','More laboratory tools and preparation'));Array.from(main.querySelectorAll('.practical-discovery,.sci-lab-tools,.lt-entry')).forEach(function(e){extras.appendChild(e);});if(extras.children.length>1)main.appendChild(extras);}
+  function enhanceLab(){if(curView!=='lab'||labMode!=='labs'||main.querySelector('.science-lab-entry'))return;var lead=node('div','science-lab-entry');discovery(lead,false);main.prepend(lead);offerResume(false);var extras=node('details','science-original-library');extras.appendChild(node('summary','','More laboratory tools and preparation'));Array.from(main.querySelectorAll('.practical-discovery,.sci-lab-tools,.lt-entry')).forEach(function(e){extras.appendChild(e);});if(extras.children.length>1)main.appendChild(extras);}
   function selectionLabel(el){var label=el.getAttribute('aria-label');if(!label){var container=el.labels&&el.labels.length?el.labels[0]:el.parentElement,copy=container.cloneNode(true);copy.querySelectorAll('input,select,button,output,b,canvas').forEach(function(n){n.remove();});label=copy.textContent;}return text(label).replace(/\s+/g,' ').slice(0,120);}
   function controlScope(){var lab=$('#lab-full.on');if(lab)return {root:$('#lf-ctl'),source:'legacy-controls'};var frame=main.querySelector('.sci-frame,.lt-frame');if(frame){try{return {root:frame.contentDocument,source:'embedded-controls'};}catch(e){return null;}}return {root:main,source:'page-controls'};}
   function capture(){var scope=controlScope(),controls=[];if(scope&&scope.root)Array.from(scope.root.querySelectorAll('input[type=range],input[type=number],select')).filter(function(e){return !e.disabled&&!e.closest('.science-save-dialog,.science-discover');}).slice(0,60).forEach(function(el,index){controls.push({index:index,label:selectionLabel(el),type:el.type||el.tagName.toLowerCase(),value:el.value});});return {schema:'entelloq-visible-controls-v1',scope:scope?scope.source:'none',controls:controls,restoration:'Named controls only. Does not restore elapsed time, uploaded media, hidden engine state or camera input.'};}
-  function applyControls(entry){var cfg=entry.config;if(!cfg||cfg.schema!=='entelloq-visible-controls-v1')return;var scope=controlScope();if(!scope||!scope.root)return;var nodes=Array.from(scope.root.querySelectorAll('input[type=range],input[type=number],select')).filter(function(e){return !e.disabled&&!e.closest('.science-save-dialog,.science-discover');});var restored=0;(cfg.controls||[]).forEach(function(c){var el=nodes[c.index];if(!el||selectionLabel(el)!==c.label||(el.type||el.tagName.toLowerCase())!==c.type)return;if(el.tagName==='SELECT'&&!Array.from(el.options).some(function(o){return o.value===c.value;}))return;if(el.type==='range'||el.type==='number'){var number=Number(c.value);if(!Number.isFinite(number)||el.min!==''&&number<Number(el.min)||el.max!==''&&number>Number(el.max))return;}el.value=c.value;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));restored++;});var msg=restored+' named control'+(restored===1?'':'s')+' restored. The experiment starts a new run; saved observations remain in your notebook.';announce(msg);pendingRestore=null;}
+  // One temporary shortcut, owned by this page. Never retain notebook or response text.
+  var startingSliders=null, lastSetup=null;
+  function sliders(){
+    var config=capture();
+    config.controls=config.controls.filter(function(c){return c.type==='range'&&c.label;});
+    return config;
+  }
+  function rememberSetup(){
+    if(!startingSliders||!$('#lab-full.on')||!current||current.type!=='sim')return false;
+    var config=sliders(), initial=startingSliders;
+    startingSliders=null;
+    if(!config.controls.length||JSON.stringify(config.controls)===JSON.stringify(initial.controls))return false;
+    lastSetup={experimentId:current.id,title:current.title,config:config};
+    return true;
+  }
+  function offerResume(focus){
+    var discovery=main.querySelector('.science-lab-entry .science-discover');
+    if(!discovery)return;
+    var old=discovery.querySelector('.pe-last-setup'), heading=discovery.querySelector('.science-heading');
+    if(old)old.remove();
+    heading.classList.toggle('pe-has-setup',!!lastSetup);
+    if(!lastSetup)return;
+    var entry=lastSetup, row=node('div','pe-last-setup');
+    var action=node('button'), dismiss=node('button','','×');
+    action.type=dismiss.type='button';
+    action.id='pe-resume-experiment';
+    dismiss.id='pe-forget-experiment';
+    dismiss.setAttribute('aria-label','Dismiss resume shortcut');
+    var caption='Slider settings · This tab only';
+    if(entry.experimentId==='physics:sim:refraction'){
+      var angle=entry.config.controls.find(function(c){return c.label==='Angle';});
+      var index=entry.config.controls.find(function(c){return c.label==='Index n';});
+      if(angle&&index)caption=angle.value+'° · n = '+(Number(index.value)/100).toFixed(2)+' · This tab only';
+    }
+    var arrow=node('span','','→');
+    arrow.setAttribute('aria-hidden','true');
+    action.append(node('strong','','Resume '+entry.title),node('small','',caption),arrow);
+    action.onclick=function(){resume(entry);};
+    dismiss.onclick=function(){
+      lastSetup=null;
+      offerResume(false);
+      discovery.querySelector('[data-find]').focus({preventScroll:true});
+    };
+    row.append(action,dismiss);
+    heading.after(row);
+    if(focus)action.focus();
+  }
+
+  function applyControls(entry){var cfg=entry.config;if(!cfg||cfg.schema!=='entelloq-visible-controls-v1')return;var scope=controlScope();if(!scope||!scope.root)return;var nodes=Array.from(scope.root.querySelectorAll('input[type=range],input[type=number],select')).filter(function(e){return !e.disabled&&!e.closest('.science-save-dialog,.science-discover');});var restored=0;(cfg.controls||[]).forEach(function(c){var el=nodes[c.index];if(!el||selectionLabel(el)!==c.label||(el.type||el.tagName.toLowerCase())!==c.type)return;if(el.tagName==='SELECT'&&!Array.from(el.options).some(function(o){return o.value===c.value;}))return;if(el.type==='range'||el.type==='number'){var number=Number(c.value);if(!Number.isFinite(number)||el.min!==''&&number<Number(el.min)||el.max!==''&&number>Number(el.max))return;}el.value=c.value;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));restored++;});var msg=restored+' named control'+(restored===1?'':'s')+' restored. The experiment starts a new run; saved observations remain in your notebook.';if(entry===lastSetup)msg=restored===cfg.controls.length?'Slider settings restored for a new run.':'Some slider settings could not be restored.';announce(msg);pendingRestore=null;}
   function resume(entry,replaying){var item=find(entry.experimentId);if(!item){announce('This experiment is unavailable in this build. Your saved observation remains in the notebook.');return;}pendingRestore=entry;open(item,true,replaying);var frame=main.querySelector('.sci-frame,.lt-frame');if(frame){var tries=0;function retry(){if(pendingRestore!==entry||!frame.isConnected)return;var scope=controlScope(),ready=scope&&scope.root&&scope.root.querySelector('input[type=range],input[type=number],select');if(ready){applyControls(entry);return;}if(++tries<40)setTimeout(retry,250);else{pendingRestore=null;announce('The tool opened, but its saved controls are not available yet. Your observation remains in the notebook.');}}frame.addEventListener('load',retry,{once:true});}else applyControls(entry);}
   function captureGraph(){var scope=controlScope(),canvas=scope&&scope.root&&scope.root.querySelector('canvas');if($('#lab-full.on'))canvas=$('#lf-stage canvas');if(!canvas||!canvas.width||!canvas.height)return {kind:'not-captured',note:'No readable canvas was exposed. Use the tool’s own graph or data export.'};try{var image=document.createElement('canvas'),ratio=Math.min(1,640/canvas.width);image.width=Math.round(canvas.width*ratio);image.height=Math.round(canvas.height*ratio);image.getContext('2d').drawImage(canvas,0,0,image.width,image.height);return {kind:'canvas-observation',image:image.toDataURL('image/png'),note:'Raster capture of the actual displayed canvas, not raw numerical data. WebGL canvases may not retain their last frame.'};}catch(e){return {kind:'not-captured',note:'Canvas capture unavailable. Use the tool’s own graph or data export.'};}}
   function announce(message){var el=document.getElementById('science-status'),host=document.querySelector('#lab-full.on .science-context')||main.querySelector('.sci-workspace')||main;if(!el){el=node('div','science-inline-status');el.id='science-status';el.setAttribute('role','status');}host.prepend(el);el.textContent=message;clearTimeout(announce.timer);announce.timer=setTimeout(function(){el.textContent='';},8000);}
@@ -116,8 +167,12 @@ var PhysicsExcellence=(function(){
   var originalInit=AppDesign.init;AppDesign.init=function(){originalInit();build();navigation();loadForeign();var peer=document.querySelector('.science-subject-switch');if(peer)peer.href=peerURL(peer.href);if(core.classroomEnabled()&&window.EntelloqClassroom){var b=node('button','','Classroom pilot');b.type='button';b.id='science-classroom';b.onclick=function(){var more=$('#pe-explore-sheet');if(more&&more.open)more.close();$('#pe-explore').focus();EntelloqClassroom.open({catalog:catalog(),notebook:book,openExperiment:open});};document.querySelector('.pe-explore-grid').appendChild(b);}};
   var originalAfter=AppDesign.afterView;AppDesign.afterView=function(){originalAfter();if(!routing)current=inferCurrent();if(curView==='home'&&!routing)renderExplore();enhanceLab();decorateWorkspace();};
   var originalLab=viewLab;viewLab=function(){originalLab();enhanceLab();};
-  var originalOpen=openLabFull;openLabFull=function(sim){originalOpen(sim);document.body.classList.add('science-lab-open');decorateExperiment(sim);};
-  var originalClose=closeLabFull;closeLabFull=function(){originalClose();document.body.classList.remove('science-lab-open');};
+  var originalOpen=openLabFull;openLabFull=function(sim){originalOpen(sim);document.body.classList.add('science-lab-open');decorateExperiment(sim);startingSliders=sliders();};
+  var originalClose=closeLabFull;closeLabFull=function(){
+    var changed=rememberSetup();
+    originalClose();document.body.classList.remove('science-lab-open');
+    if(changed)offerResume(true);
+  };
   var originalLanding=Landing.show;Landing.show=function(callback){originalLanding(callback);var launch=$('#lnd');if(launch){var button=launch.querySelector('.obs-primary');if(button){button.textContent='Try an experiment →';button.dataset.enter='science-featured';}var note=launch.querySelector('.obs-copy>p');if(note)note.textContent='Try an experiment without an account. Change one control, follow the science, and keep your observations.';}};
   var originalGo=go;go=function(v,id){if(!booting&&!routing){if(location.href===lastProductURL)lastProductURL=null;if(parseRoute()){history.replaceState(null,'',location.pathname+location.search);current=null;}}originalGo(v,id);};
   var originalPending=Landing.pending;Landing.pending=function(){return parseRoute()?false:originalPending();};
@@ -126,4 +181,345 @@ var PhysicsExcellence=(function(){
   window.addEventListener('hashchange',function(){if(!routing)route();});
   setTimeout(function(){build();if(parseRoute())route();booting=false;},0);
   return (window.PhysicsExcellence={enabled:true,catalog:catalog,localCatalog:function(){return items.slice();},open:open,openById:openById,notebook:book,showNotebook:showNotebook,saveObservation:saveObservation,capture:capture,modelFor:modelFor,peerURL:peerURL});
+})();
+
+/* Mobile workspace. Reuse the real controls and restore their original places on desktop. */
+(function () {
+  // A prediction belongs to one run. Read the same sliders as the ray renderer.
+  function readRay(angle, index) {
+    const degrees = Number(angle.value);
+    const n = Number(index.value) / 100;
+    const sine = n * Math.sin(degrees * Math.PI / 180);
+    // At n = 2 and 30° the exact sine is 1. Floating-point evaluation can miss by one ulp.
+    const grazing = Math.abs(sine - 1) <= 4 * Number.EPSILON;
+    const reflected = !grazing && sine > 1;
+    let label;
+    if (reflected) label = 'Total internal reflection';
+    else if (grazing) label = 'Critical angle · 90° along the surface';
+    else if (degrees === 0) label = 'Refracted angle 0° · straight through';
+    else {
+      const transmitted = Math.asin(sine) * 180 / Math.PI;
+      // A rounded 90° can conceal transmission just below the critical angle.
+      label = 'Refracted angle ' + (transmitted >= 89.5 ? '≈ ' + transmitted.toFixed(1) : transmitted.toFixed(0)) + '°';
+    }
+    return { degrees, n, reflected, label };
+  }
+  function criticalText(value) {
+    const nearest = Math.round(value);
+    if (Math.abs(value - nearest) < 1e-10) return nearest + '°';
+    if (Number(value.toFixed(2)) === nearest) return (value > nearest ? 'just above ' : 'just below ') + nearest + '°';
+    return 'about ' + value.toFixed(2) + '°';
+  }
+  // In reduced motion the canvas is drawn only on input. Redraw it at the actual
+  // stage dimensions on expand, rotation and layout changes, preserving both sliders.
+  let rayLayout;
+  function fitRay(shell, angle) {
+    if (!window.ResizeObserver) return;
+    const stage = shell.querySelector('#lf-stage');
+    const canvas = stage.querySelector('canvas');
+    if (!canvas) return;
+    // The offline fallback font can be wider than the room to the right of the normal.
+    // Fit the caption by adjusting text spacing only. Never rescale the ray geometry.
+    function fitCaption() {
+      if (!canvas.isConnected || canvas.clientWidth === 0) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx || !('letterSpacing' in ctx)) return;
+      const caption = 'TOTAL INTERNAL REFLECTION';
+      const room = canvas.clientWidth / 2 - 12 - 4;
+      ctx.save();
+      ctx.letterSpacing = '0px';
+      ctx.font = 'bold 10px JetBrains Mono';
+      const metrics = ctx.measureText(caption);
+      const extent = Math.max(metrics.width, metrics.actualBoundingBoxRight || 0);
+      ctx.restore();
+      const gap = Math.max(-0.7, Math.min(0, (room - extent) / (caption.length - 1)));
+      ctx.letterSpacing = gap + 'px';
+      if (typeof STILL !== 'undefined' && STILL && angle.oninput) angle.oninput();
+    }
+    if (document.fonts) document.fonts.ready.then(fitCaption);
+
+    if (rayLayout) rayLayout.disconnect();
+    rayLayout = new ResizeObserver(([entry]) => {
+      const {width, height} = entry.contentRect;
+      if (width < 1 || height < 1 || !canvas.isConnected) return;
+      canvas.style.width = Math.floor(width) + 'px';
+      canvas.style.height = Math.floor(height) + 'px';
+      if (typeof STILL !== 'undefined' && STILL && angle.oninput) angle.oninput();
+      requestAnimationFrame(fitCaption);
+    });
+    rayLayout.observe(stage);
+  }
+  function rayChallenge(shell, angle, index) {
+    const panel = document.createElement('details');
+    panel.id = 'pe-ray-challenge';
+    panel.innerHTML = [
+      '<summary>Predict the next ray</summary>',
+      '<div id="pe-ray-prompt">',
+        '<p id="pe-ray-question"></p>',
+        '<div class="pe-ray-picks" role="group" aria-labelledby="pe-ray-question">',
+          '<button type="button" data-ray-pick="air">Some enters</button>',
+          '<button type="button" data-ray-pick="reflect">All reflects</button>',
+        '</div>',
+        '<button type="button" id="pe-ray-test" disabled></button>',
+      '</div>',
+      '<div id="pe-ray-feedback" hidden>',
+        '<div id="pe-ray-review">',
+        '<strong tabindex="-1" id="pe-ray-verdict" role="status" aria-describedby="pe-ray-explain"></strong>',
+        '<dl class="pe-ray-evidence"><dt></dt><dd></dd><dt></dt><dd></dd></dl>',
+        '<p id="pe-ray-explain"></p>',
+        '</div>',
+        '<div id="pe-ray-comparison" hidden>',
+          '<p id="pe-ray-threshold"></p>',
+          '<div role="group" aria-label="Replay the simulated readings" aria-describedby="pe-ray-threshold">',
+            '<button type="button" id="pe-ray-below"><b></b><span></span></button>',
+            '<button type="button" id="pe-ray-above"><b></b><span></span></button>',
+          '</div>',
+        '</div>',
+        '<div class="pe-ray-actions">',
+          '<button type="button" id="pe-ray-compare"></button>',
+          '<button type="button" id="pe-ray-retry">Try again</button>',
+        '</div>',
+      '</div>'
+    ].join('');
+    const get = selector => panel.querySelector(selector);
+    const picks = Array.from(panel.querySelectorAll('[data-ray-pick]'));
+    const check = get('#pe-ray-test');
+    const feedback = get('#pe-ray-feedback');
+    const prompt = get('#pe-ray-prompt');
+    const verdict = get('#pe-ray-verdict');
+    const evidence = get('.pe-ray-evidence').children;
+    const question = get('#pe-ray-question');
+    const review = get('#pe-ray-review');
+    const replay = get('#pe-ray-compare');
+    const comparison = get('#pe-ray-comparison');
+    const readings = [get('#pe-ray-below'), get('#pe-ray-above')];
+    let pair, sampling = false;
+    let start, target, choice, finished, critical;
+    function setAngle(value) {
+      angle.value = String(value);
+      angle.dispatchEvent(new Event('input', { bubbles: true }));
+      angle.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    function highlight(degrees) {
+      readings.forEach((button, i) => button.setAttribute('aria-pressed', String(pair[i] === degrees)));
+    }
+    // Use the existing simulation and visible readout for both samples. An exactly
+    // critical integer angle is neither below nor above the transition.
+    replay.onclick = () => {
+      const now = readRay(angle, index);
+      if (!finished || now.n !== start.n) return ask(now);
+      sampling = true;
+      try {
+        for (const i of now.reflected ? [1, 0] : [0, 1]) {
+          if (Number(angle.value) !== pair[i]) setAngle(pair[i]);
+          const [incidence, result] = readings[i].children;
+          incidence.textContent = angle.value + '°';
+          result.textContent = shell.querySelector('#pe-ray-result').value;
+        }
+      } finally {
+        sampling = false;
+      }
+      get('#pe-ray-threshold').textContent = 'Model at n = ' + now.n.toFixed(2) +
+        ' · Critical angle ' + criticalText(critical) + '. Choose a reading to replay it.';
+      review.hidden = replay.hidden = true;
+      comparison.hidden = false;
+      get('summary').textContent = 'Compare the rays';
+      highlight(Number(angle.value));
+      readings[now.reflected ? 0 : 1].focus({ preventScroll: true });
+      const body = shell.querySelector('.lf-body');
+      if (window.matchMedia('(max-width:768px)').matches && body.clientHeight >= 450) {
+        body.scrollTo({ top: 0, behavior: 'instant' });
+      } else comparison.scrollIntoView({ block: 'nearest' });
+    };
+    readings.forEach((button, i) => {
+      button.onclick = () => setAngle(pair[i]);
+    });
+    function select(value) {
+      choice = value;
+      for (const pick of picks) pick.setAttribute('aria-pressed', String(pick.dataset.rayPick === value));
+      check.disabled = !choice;
+    }
+    function ask(now) {
+      if (!comparison.hidden) {
+        comparison.hidden = true;
+        review.hidden = replay.hidden = false;
+        get('summary').textContent = 'Predict the next ray';
+      }
+      start = now;
+      critical = Math.asin(1 / start.n) * 180 / Math.PI;
+      // Both targets lie strictly on one side of the critical angle, even for n = 2.
+      target = start.reflected ? Math.floor(critical - 1) : Math.floor(critical) + 1;
+      question.textContent = 'Change ' + start.degrees + '° to ' + target + '° with n = ' + start.n.toFixed(2) + '. Will any light enter air?';
+      check.textContent = 'Test at ' + target + '°';
+      select(null);
+      finished = false;
+      prompt.hidden = false;
+      feedback.hidden = true;
+    }
+    function compare(now, fromButton) {
+      const boundary = Math.abs(critical - Math.round(critical)) < 1e-10 ? Math.round(critical) : critical;
+      pair = [Math.ceil(boundary) - 1, Math.floor(boundary) + 1];
+      replay.textContent = 'Compare ' + pair[0] + '° & ' + pair[1] + '°';
+      const answer = now.reflected ? 'reflect' : 'air';
+      verdict.textContent = answer === choice ? 'Your prediction matched.' :
+        (choice === 'air' ? 'You predicted transmission. All the light reflected.' : 'You predicted full reflection. Some light entered air.');
+      evidence[0].textContent = start.degrees + '°';
+      evidence[1].textContent = start.label;
+      evidence[2].textContent = now.degrees + '°';
+      evidence[3].textContent = now.label;
+      get('#pe-ray-explain').textContent = 'From n = ' + now.n.toFixed(2) + ' into air, the critical angle is ' +
+        criticalText(critical) + '. ' + (now.reflected ?
+          'Above it, no ray can travel into air. The reflection angle is ' + now.degrees + '°.' :
+          'Below it, light can enter air. The diagram omits partial reflection.');
+      finished = true;
+      prompt.hidden = true;
+      feedback.hidden = false;
+      if (fromButton) {
+        verdict.focus({ preventScroll: true });
+        get('#pe-ray-explain').scrollIntoView({ block: 'nearest' });
+      }
+    }
+    for (const pick of picks) pick.onclick = () => select(pick.dataset.rayPick);
+    check.onclick = () => {
+      if (!choice || finished) return;
+      if (Number(index.value) / 100 !== start.n) return ask(readRay(angle, index));
+      setAngle(target);
+    };
+    get('#pe-ray-retry').onclick = () => {
+      ask(readRay(angle, index));
+      picks[0].focus();
+    };
+    function update() {
+      if (!panel.open || sampling) return;
+      const now = readRay(angle, index);
+      if (!comparison.hidden) {
+        if (now.n === start.n && pair.includes(now.degrees)) return highlight(now.degrees);
+        return ask(now);
+      }
+      if (finished && now.n === start.n && now.degrees === target) return;
+      if (finished || !choice || now.n !== start.n) return ask(now);
+      if (now.degrees === target) compare(now, document.activeElement === check);
+    }
+    for (const control of [angle, index]) {
+      control.addEventListener('input', update);
+      control.addEventListener('change', update);
+    }
+    shell.querySelector('#lf-ctl').after(panel);
+    panel.ontoggle = () => { if (panel.open) ask(readRay(angle, index)); };
+    fitRay(shell, angle);
+    ask(readRay(angle, index));
+    panel.open = new URLSearchParams(location.search).get('challenge') === 'refraction';
+  }
+
+  function install() {
+    const phone = window.matchMedia('(max-width: 768px)');
+    const switcher = document.getElementById('eqx-fab');
+    const top = document.querySelector('.topbar');
+    const grid = document.querySelector('#pe-explore-sheet .pe-explore-grid');
+    const shell = document.querySelector('#lab-full .lf-shell');
+    if (!switcher || !top || !grid || !shell) return;
+    const anchor = document.createComment('Entelloq app switcher');
+    switcher.before(anchor);
+    const help = document.createElement('button');
+    help.type = 'button';
+    help.id = 'pe-mobile-tutor';
+    help.innerHTML = AppDesign.icon('tutor') + '<span><b>Ask Entelloq</b><small>Get help with a physics question.</small></span>';
+    grid.prepend(help);
+    help.onclick = function () {
+      const sheet = document.getElementById('pe-explore-sheet');
+      sheet.addEventListener('close', () => {
+        const tutor = document.getElementById('tutor');
+        document.getElementById('tutor-fab').click();
+        const focusReturn = new MutationObserver(() => {
+          if (tutor.classList.contains('on')) return;
+          focusReturn.disconnect();
+          const button = document.getElementById('pe-explore');
+          if (button && (tutor.contains(document.activeElement) || document.activeElement === document.body)) button.focus();
+        });
+        focusReturn.observe(tutor, {attributes:true,attributeFilter:['class']});
+      }, {once:true});
+      sheet.close();
+    };
+    // Only the duplicate offline toast competes with the persistent status.
+    const toastNode = document.getElementById('toast');
+    if (toastNode) {
+      const markOfflineToast = () => toastNode.classList.toggle('pe-offline-toast',
+        toastNode.firstChild?.textContent === 'You are offline' &&
+        toastNode.querySelector('.xp')?.textContent === 'sims still run');
+      markOfflineToast();
+      new MutationObserver(markOfflineToast).observe(toastNode, { childList: true });
+    }
+
+    let observedNotice;
+    function navigation() {
+      // The offline notice is mounted lazily, and can wrap when the screen rotates.
+      const notice = document.getElementById('off-bar');
+      if (notice && notice !== observedNotice && window.ResizeObserver) {
+        observedNotice = notice;
+        new ResizeObserver(() => {
+          document.body.style.setProperty('--pe-offline-height', Math.ceil(notice.getBoundingClientRect().height) + 'px');
+        }).observe(notice);
+      }
+      if (!phone.matches) {
+        if (switcher.previousSibling !== anchor) anchor.after(switcher);
+        return;
+      }
+      const destination = document.querySelector('#lnd .obs-account') || top;
+      if (switcher.parentElement !== destination) destination.prepend(switcher);
+    }
+    function workspace() {
+      const bar = shell.querySelector('.lf-top');
+      const side = shell.querySelector('.lf-side');
+      const close = shell.querySelector('#lf-close');
+      if (!bar || !side || !close) return;
+      const save = bar.querySelector('#science-save-observation');
+      if (save) save.setAttribute('aria-label', 'Save observation');
+      if (!phone.matches) {
+        if (!bar.contains(close)) bar.append(close);
+      }
+      // Back and Close both call closeLabFull. Keep one at each end of the investigation.
+      if (phone.matches && !side.contains(close)) side.append(close);
+      const angle = shell.querySelector('#lf-ctl input.sl[min="0"][max="89"]');
+      const index = shell.querySelector('#lf-ctl input.sl[min="110"][max="250"]');
+      if (!angle || !index || angle.parentElement.classList.contains('pe-ray-value')) return;
+      // Mirror the refraction renderer's medium-to-air result when its canvas text clips.
+      const result = document.createElement('output');
+      result.id = 'pe-ray-result';
+      result.setAttribute('aria-label', 'Ray result');
+      const describeRay = () => {
+        const label = readRay(angle, index).label;
+        if (result.value !== label) result.value = label;
+      };
+      shell.querySelector('#lf-ctl').prepend(result);
+      for (const control of [angle, index]) {
+        control.addEventListener('input', describeRay);
+        control.addEventListener('change', describeRay);
+      }
+      describeRay();
+      rayChallenge(shell, angle, index);
+
+      for (const control of [angle, index]) {
+        const row = control.parentElement;
+        row.classList.add('pe-ray-value');
+        const value = document.createElement('span');
+        value.setAttribute('aria-hidden', 'true');
+        row.append(value);
+        const update = () => {
+          value.textContent = control === angle ? control.value + '°' : (Number(control.value) / 100).toFixed(2);
+          control.setAttribute('aria-valuetext', value.textContent);
+        };
+        control.addEventListener('input', update);
+        control.addEventListener('change', update);
+        update();
+      }
+    }
+    navigation();
+    workspace();
+    // Landing is removed on entry. Each experiment replaces the shell's children.
+    new MutationObserver(navigation).observe(document.body, {childList:true});
+    new MutationObserver(workspace).observe(shell, {childList:true});
+    phone.addEventListener('change', () => { navigation(); workspace(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, {once:true});
+  else install();
 })();

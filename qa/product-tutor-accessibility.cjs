@@ -15,10 +15,32 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
     await page.evaluate(()=>{window.__notebookClosed=new Promise(resolve=>document.querySelector('.science-dialog[open]').addEventListener('close',()=>resolve(true),{once:true}));});
     await page.getByRole('button',{name:'Close',exact:true}).press('Enter');await page.evaluate(()=>window.__notebookClosed);
     assert.equal(await page.evaluate(()=>document.activeElement?.classList.contains('science-notebook-trigger')),true,'Notebook close restores focus to its trigger');
-    await page.locator('#tutor-fab').focus();assert.equal(await page.evaluate(()=>document.activeElement?.id),'tutor-fab','Tutor launcher has keyboard focus');await page.keyboard.press('Enter');await page.getByRole('dialog',{name:'AI tutor',exact:true}).waitFor();await page.waitForFunction(()=>document.activeElement?.id==='tu-q');await page.locator('#tu-q').fill('Unsent keyboard accessibility draft');
+    const mobile=width<=768;
+    async function openTutor(){
+      const trigger=mobile?'pe-explore':'tutor-fab';
+      assert.ok(await page.locator('#'+trigger).isVisible(),'Visible launcher for this layout');
+      await page.locator('#'+trigger).focus();
+      assert.equal(await page.evaluate(()=>document.activeElement?.id),trigger,'Tutor launcher has keyboard focus');
+      await page.keyboard.press('Enter');
+      if(mobile){
+        await page.locator('#pe-explore-sheet[open]').waitFor();
+        const help=page.locator('#pe-mobile-tutor');
+        assert.ok(await help.isVisible(),'More includes the mobile tutor');
+        let steps=0;
+        while(await page.evaluate(()=>document.activeElement?.id!=='pe-mobile-tutor')&&steps++<30)await page.keyboard.press('Tab');
+        assert.equal(await page.evaluate(()=>document.activeElement?.id),'pe-mobile-tutor','Keyboard can reach the tutor through More');
+        await page.keyboard.press('Enter');
+        await page.locator('#pe-explore-sheet[open]').waitFor({state:'hidden'});
+      }
+      await page.getByRole('dialog',{name:'AI tutor',exact:true}).waitFor();
+      await page.waitForFunction(()=>document.activeElement?.id==='tu-q');
+    }
+    await openTutor();await page.locator('#tu-q').fill('Unsent keyboard accessibility draft');
     let tabs=0;while(await page.evaluate(()=>document.activeElement?.id!=='tu-close')&&tabs++<30)await page.keyboard.press('Shift+Tab');assert.equal(await page.evaluate(()=>document.activeElement?.id),'tu-close','Keyboard reaches the original close control');await page.keyboard.press('Enter');
+    if(mobile)await page.waitForFunction(()=>document.activeElement?.id==='pe-explore');
     assert.equal(await page.getByRole('dialog',{name:'AI tutor',exact:true}).count(),0);await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>!!document.activeElement?.closest('#tutor')),false,'Tab does not return to closed tutor controls');assert.equal(await page.locator('#tu-q').inputValue(),'Unsent keyboard accessibility draft','Closing does not erase the draft');
-    await page.locator('#tutor-fab').focus();await page.keyboard.press('Enter');await page.getByRole('dialog',{name:'AI tutor',exact:true}).waitFor();await page.waitForFunction(()=>document.activeElement?.id==='tu-q');assert.equal(await page.getByRole('button',{name:'Close',exact:true}).count(),1);await page.getByRole('button',{name:'Close',exact:true}).press('Enter');
+    await openTutor();assert.equal(await page.getByRole('button',{name:'Close',exact:true}).count(),1);await page.getByRole('button',{name:'Close',exact:true}).press('Enter');
+    if(mobile)await page.waitForFunction(()=>document.activeElement?.id==='pe-explore');
     assert.deepEqual(errors,[]);assert.deepEqual(aiRequests,[]);report.devices.push({width,closedTutorAccessible:false,notebookCloseCount:1,keyboardOpenCloseReopen:true,closedControlsExcludedFromTab:true,draftPreserved:true,errors,aiRequests});await context.close();
   }
 }finally{fs.writeFileSync(output,JSON.stringify(report,null,2));await browser.close();server.close();}console.log(JSON.stringify(report,null,2));})().catch(error=>{console.error(error);server.close();process.exitCode=1;});

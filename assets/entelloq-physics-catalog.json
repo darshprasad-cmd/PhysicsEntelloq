@@ -367,11 +367,11 @@
     "model": {
       "classification": "analytical",
       "assumptions": [
-        "Snell’s law at a planar boundary from an adjustable refractive index into air (n = 1).",
-        "Homogeneous, isotropic media; ray-optics approximation."
+        "Angles are in degrees from the dashed normal. The index n is dimensionless. Air is approximated as n₂ = 1.",
+        "At this flat boundary, Snell’s law gives sin θ₂ = n sin θ₁. The critical angle θc = arcsin(1/n). At θc the refracted ray runs along the surface. At 0° it continues straight."
       ],
       "limitations": [
-        "Ray lengths are illustrative. Diffraction, wavelength dispersion and Fresnel reflection intensity are omitted."
+        "The canvas rounds angles to whole degrees. The readout distinguishes near-grazing rays. The diagram shows directions only. It omits partial reflections, absorption, dispersion and wave effects."
       ]
     }
   },

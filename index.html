@@ -3362,6 +3362,14 @@ html.pe-refined[data-theme=light] .lever-explain :focus-visible,html.pe-refined[
   .pe-refined .topbar{padding:0 16px 0 12px;min-height:62px;gap:10px}
   .pe-refined .topbar #crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pe-refined .topbar #pe-explore{min-width:max-content}
+  /* The app switcher now sits in the header. Size the embedded tool from
+     the remaining space instead of treating the switcher as a bottom overlay. */
+  .pe-refined #main-scroll:has(#main>.lt-workspace){display:flex;flex-direction:column}
+  .pe-refined #main-scroll:has(#main>.lt-workspace)>.topbar{flex:none}
+  .pe-refined #main:has(>.lt-workspace){display:flex;flex:auto}
+  .pe-refined #main>.lt-workspace{display:flex;flex-direction:column;width:100%;margin:0}
+  .pe-refined #learning-frame-host:has(.lt-frame:not([hidden])){flex:1 0 360px}
+  .pe-refined .lt-workspace .lt-frame{height:100%!important}
   .pe-refined #lnd.pe-launch .obs-account{align-items:center;gap:4px}
   .pe-refined #lnd.pe-launch .obs-nav{padding-top:12px;row-gap:4px;padding-bottom:8px}
   .pe-refined #lnd.pe-launch .obs-account .obs-search{width:44px;height:44px}

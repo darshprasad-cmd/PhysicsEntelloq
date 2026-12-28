@@ -72,11 +72,18 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
         await page.waitForFunction(()=>document.querySelector('#toast').classList.contains('on'));
         const layout=await page.evaluate(()=>{
           const toast=document.querySelector('#toast'),r=toast.getBoundingClientRect();
-          const controls=['#eqx-fab','#tutor-fab','.mtab'].map(s=>document.querySelector(s).getBoundingClientRect().top);
+          // Check both edges. The app switcher can sit above the toast in the header.
+          const controls=['#eqx-fab','#tutor-fab','.mtab','#pe-explore'].map(s=>{
+            const element=document.querySelector(s),box=element.getBoundingClientRect();
+            const visible=box.width>0&&box.height>0&&getComputedStyle(element).visibility!=='hidden';
+            return {selector:s,visible,above:box.bottom+8<=r.top,below:r.bottom+8<=box.top};
+          });
           const group=document.querySelector('.st-sty').parentElement;
-          return {theme:document.documentElement.dataset.theme,toastBottom:r.bottom,controlTop:Math.min(...controls),x:r.x,right:r.right,gap:parseFloat(getComputedStyle(group).rowGap),xpWrap:getComputedStyle(toast.querySelector('.xp')).whiteSpace};
+          return {theme:document.documentElement.dataset.theme,toastBottom:r.bottom,controls,x:r.x,right:r.right,gap:parseFloat(getComputedStyle(group).rowGap),xpWrap:getComputedStyle(toast.querySelector('.xp')).whiteSpace};
         });
-        assert.equal(layout.theme,theme);assert.ok(layout.toastBottom+8<=layout.controlTop,'Toast clears mobile controls');
+        assert.equal(layout.theme,theme);assert.ok(layout.controls.find(c=>c.selector==='.mtab').below,'Toast clears bottom tabs');
+        assert.ok(layout.controls.find(c=>c.selector==='#eqx-fab').visible,'App switcher remains available');
+        for(const c of layout.controls)if(c.visible)assert.ok(c.above||c.below,'Toast clears '+c.selector+' by 8px');
         assert.ok(layout.x>=15&&layout.right<=375,'Toast stays within mobile viewport');
         assert.ok(layout.gap>=8,'Wrapped settings rows keep their spacing');assert.equal(layout.xpWrap,'nowrap');
         await page.screenshot({path:path.join(output,'settings-toast-'+theme+'.png')});
